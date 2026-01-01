@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>LUCK Chat - Sidebar Web Mode Full</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+/* CẤU TRÚC: WEB (25%) - CHAT (75%) */
+*{box-sizing:border-box;font-family:Arial;margin:0;padding:0}
+body{background:#18191A;height:100vh;display:flex;color:white;overflow:hidden}
+
+.web-side { width: 25%; height: 100%; border-right: 2px solid #3A3B3C; background: #fff; }
+.web-side iframe { width: 100%; height: 100%; border: none; }
+
+.chat-side { width: 75%; height: 100%; display: flex; flex-direction: column; background: #242526; position: relative; }
+.chat-container{ width:100%; height:100%; display:flex; position:relative }
+
+.chat-list{ width: 30%; border-right: 1px solid #3A3B3C; display:flex; flex-direction:column; background: #18191A; }
+.chat-list-header{padding:15px;background:#18191A;font-size:18px;font-weight:bold;display:flex;justify-content:space-between;align-items:center}
+.chat-list-header div button{background:#3A3B3C;color:white;border:none;padding:6px 10px;border-radius:6px;cursor:pointer;margin-left:5px}
+.chat-list-items{flex:1;overflow-y:auto}
+
+.chat-user{padding:12px;cursor:pointer;border-bottom:1px solid #3A3B3C;display:flex;flex-direction:column;gap:5px;position:relative;}
+.chat-user:hover,.chat-user.active{background:#3A3B3C}
+.user-info { display: flex; align-items: center; gap: 10px; }
+.chat-user img{width:45px;height:45px;border-radius:50%}
+.badge-label { font-size: 10px; background: #0084ff; color: white; padding: 2px 8px; border-radius: 10px; width: fit-content; }
+.status-icons { position: absolute; right: 10px; top: 15px; font-size: 14px; }
+
+.chat-right{ flex: 1; display:flex; flex-direction:column; background: #18191A; }
+.chat-header{padding:15px;background:#242526;border-bottom:1px solid #3A3B3C;display:flex;justify-content:space-between;align-items:center}
+.chat-box{flex:1;padding:20px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+
+.message{max-width:70%;padding:10px 15px;border-radius:18px;position:relative;cursor:context-menu}
+.message.recalled { font-style: italic; opacity: 0.6; background: transparent !important; border: 1px solid #3A3B3C; color: #b0b3b8; }
+.me{background:#0084ff;align-self:flex-end}
+.other{background:#3A3B3C;align-self:flex-start}
+
+.chat-input{padding:15px;background:#242526;display:flex;gap:10px;align-items:center; position: relative;}
+.chat-input input{flex:1;padding:12px 18px;border-radius:25px;border:1px solid #3A3B3C;background:#18191A;color:white;outline:none}
+.chat-input button{background:#0084ff;border:none;color:white;padding:10px;border-radius:50%;cursor:pointer; min-width: 45px;}
+
+.emoji-picker { position: absolute; bottom: 70px; right: 80px; background: #333; border: 1px solid #444; border-radius: 10px; padding: 10px; display: none; grid-template-columns: repeat(5, 1fr); gap: 5px; z-index: 1000; }
+.emoji-picker span { cursor: pointer; font-size: 20px; padding: 5px; }
+
+/* CONTEXT MENU FIX */
+.context-menu { position: fixed; background: #333; border-radius: 10px; padding: 6px; display: none; z-index: 10000; box-shadow: 0 8px 24px rgba(0,0,0,0.6); border: 1px solid #444; width: max-content; min-width: 190px; }
+.context-menu div { padding: 12px 16px; cursor: pointer; font-size: 14px; color: white; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.context-menu div:hover { background: #0084ff; border-radius: 6px; }
+
+/* CHỈNH SỬA ĐỂ CÓ THỂ CLICK BỎ CHẶN */
+.blocked { opacity: 0.3; filter: grayscale(1); }
+
+#chat-bubble { position: fixed; bottom: 30px; right: 30px; width: 65px; height: 65px; display: none; cursor: pointer; z-index: 9999; }
+#chat-bubble img { width: 100%; height: 100%; border-radius: 50%; border: 3px solid #0084ff; }
+#callPopup{display:none;position:absolute;z-index:100;top:50%;left:50%;transform:translate(-50%,-50%);background:#18191A;border:2px solid #0084ff;border-radius:15px;padding:20px;text-align:center}
+#callPopup video{width:200px;background:black;border-radius:10px;margin:5px}
+</style>
+</head>
+<body>
+
+<div class="web-side">
+    <iframe src="https://www.google.com/search?igu=1" id="webFrame"></iframe>
+</div>
+
+<div class="chat-side">
+    <div id="chat-bubble" onclick="maximizeChat()"><img id="bubbleAvatar" src=""></div>
+    <div id="contextMenu" class="context-menu"></div>
+
+    <div class="chat-container" id="mainContainer">
+      <div class="chat-list">
+        <div class="chat-list-header">
+          Tin nhắn
+          <div>
+            <button onclick="window.history.back()">⬅</button>
+            <button onclick="addFriend()">＋</button>
+          </div>
+        </div>
+        <div class="chat-list-items" id="chatUsers"></div>
+      </div>
+
+      <div class="chat-right">
+        <div class="chat-header">
+          <span id="chatHeader" style="font-weight: bold;">Chọn hội thoại</span>
+          <div>
+            <button onclick="minimizeChat()" title="Thu nhỏ" style="background:none; border:none; color:white; cursor:pointer; font-size:20px">➖</button>
+            <button onclick="startCall('audio')" style="background:none; border:none; color:white; cursor:pointer; margin-left:15px">📞</button>
+            <button onclick="startCall('video')" style="background:none; border:none; color:white; cursor:pointer; margin-left:15px">📹</button>
+          </div>
+        </div>
+        <div class="chat-box" id="chatBox"></div>
+        <div class="chat-input">
+          <button onclick="document.getElementById('fileInput').click()" style="background:none; border:none; color:#b0b3b8; font-size:22px">📷</button>
+          <input type="file" id="fileInput" hidden accept="image/*" onchange="sendImage(this)">
+          <input id="chatInput" placeholder="Nhập tin nhắn..." onkeydown="if(event.key==='Enter') sendMessage()">
+          <button onclick="toggleEmoji()" style="background:none; border:none; font-size:22px">😊</button>
+          <div class="emoji-picker" id="emojiPicker">
+              <span onclick="addEmoji('😊')">😊</span><span onclick="addEmoji('😂')">😂</span><span onclick="addEmoji('❤️')">❤️</span><span onclick="addEmoji('👍')">👍</span><span onclick="addEmoji('🔥')">🔥</span>
+          </div>
+          <button onclick="sendMessage()">➤</button>
+        </div>
+      </div>
+    </div>
+</div>
+
+<div id="callPopup">
+    <h3 id="callTitle">Đang gọi...</h3>
+    <video id="localVideo" autoplay muted></video>
+    <video id="remoteVideo" autoplay></video><br>
+    <button onclick="endCall()" style="background:red;color:white;padding:10px 20px;border:none;border-radius:8px;margin-top:10px;cursor:pointer">Kết thúc</button>
+</div>
+
+<script>
+let friends = [
+    { name: "Nguyễn A", label: "Bạn thân", blocked: false, mute: false },
+    { name: "Trần B", label: "Công việc", blocked: false, mute: false }
+];
+const chats = {}; 
+let currentUser = null;
+
+const chatUsers = document.getElementById("chatUsers");
+const chatBox = document.getElementById("chatBox");
+const chatHeader = document.getElementById("chatHeader");
+const chatInput = document.getElementById("chatInput");
+const menu = document.getElementById("contextMenu");
+const emojiPicker = document.getElementById("emojiPicker");
+
+// QUẢN LÝ BẠN BÈ
+function renderUsers(){
+  chatUsers.innerHTML = "";
+  friends.forEach((u, index) => {
+    const d = document.createElement("div");
+    d.className = `chat-user ${currentUser === u.name ? 'active' : ''} ${u.blocked ? 'blocked' : ''}`;
+    let statusIcons = u.mute ? '🔕' : '';
+    d.innerHTML = `
+        <div class="user-info">
+            <img src="https://i.pravatar.cc/150?u=${u.name}">
+            <div>
+                <div style="font-weight:bold">${u.name}</div>
+                ${u.label ? `<div class="badge-label">${u.label}</div>` : ''}
+            </div>
+        </div>
+        <div class="status-icons">${statusIcons}</div>
+    `;
+    
+    d.onclick = () => { 
+        if(u.blocked) {
+            if(confirm(`Bạn có muốn bỏ chặn ${u.name} không?`)) {
+                toggleBlock(index);
+            }
+        } else {
+            openChat(u.name); 
+        }
+    };
+    
+    d.oncontextmenu = (e) => { e.preventDefault(); showFriendMenu(e, index); };
+    chatUsers.appendChild(d);
+  });
+}
+
+function showFriendMenu(e, index) {
+    const u = friends[index];
+    menu.innerHTML = `
+        <div onclick="classifyUser(${index})">🏷️ Phân loại</div>
+        <div onclick="toggleMute(${index})">${u.mute ? '🔊 Bật thông báo' : '🔕 Tắt thông báo'}</div>
+        <div onclick="clearHistory(${index})" style="color:#ffae00">🧹 Xóa đoạn chat</div>
+        <div onclick="toggleBlock(${index})">${u.blocked ? '🔓 Bỏ chặn' : '🚫 Chặn'}</div>
+        <div onclick="deleteFriend(${index})" style="color:#ff4d4d">🗑️ Xóa bạn bè</div>
+    `;
+    displayMenu(e);
+}
+
+// CHỨC NĂNG MỚI: XÓA ĐOẠN CHAT
+function clearHistory(index) {
+    const userName = friends[index].name;
+    if(confirm(`Xóa toàn bộ lịch sử trò chuyện với ${userName}?`)) {
+        chats[userName] = []; // Reset mảng tin nhắn về rỗng
+        if(currentUser === userName) renderChat(); // Nếu đang mở chat đó thì cập nhật giao diện ngay
+    }
+}
+
+function classifyUser(index) {
+    const newLabel = prompt("Nhập tên phân loại:", friends[index].label || "");
+    if(newLabel !== null) { friends[index].label = newLabel; renderUsers(); }
+}
+function toggleMute(index) { friends[index].mute = !friends[index].mute; renderUsers(); }
+function toggleBlock(index) { friends[index].blocked = !friends[index].blocked; renderUsers(); }
+function deleteFriend(index) { 
+    if(confirm("Xóa bạn bè?")) { 
+        friends.splice(index, 1); 
+        currentUser = null; 
+        renderUsers(); renderChat(); 
+    } 
+}
+
+// CHAT VÀ THU HỒI
+function openChat(u){ currentUser = u; chatHeader.innerText = u; chats[u] = chats[u] || []; renderUsers(); renderChat(); }
+
+function showMessageMenu(e, msgIndex) {
+    e.preventDefault();
+    menu.innerHTML = `
+        <div onclick="recallForMe(${msgIndex})">🗑️ Gỡ ở phía tôi</div>
+        <div onclick="recallForAll(${msgIndex})" style="color:#ff4d4d">🔄 Thu hồi với mọi người</div>
+    `;
+    displayMenu(e);
+}
+
+function displayMenu(e) {
+    menu.style.display = "block";
+    let menuWidth = menu.offsetWidth;
+    let menuHeight = menu.offsetHeight;
+    let posX = e.pageX;
+    let posY = e.pageY;
+    if (posX + menuWidth > window.innerWidth) posX = posX - menuWidth;
+    if (posY + menuHeight > window.innerHeight) posY = posY - menuHeight;
+    menu.style.left = posX + "px";
+    menu.style.top = posY + "px";
+}
+
+function recallForMe(index) { chats[currentUser].splice(index, 1); renderChat(); }
+function recallForAll(index) { chats[currentUser][index].text = "Tin nhắn đã được thu hồi"; chats[currentUser][index].recalled = true; renderChat(); }
+
+function renderChat(){
+  chatBox.innerHTML = "";
+  if(!currentUser) return;
+  chats[currentUser].forEach((m, index) => {
+    const d = document.createElement("div");
+    d.className = `message ${m.me ? "me" : "other"} ${m.recalled ? "recalled" : ""}`;
+    if(m.recalled) d.innerHTML = "Tin nhắn đã được thu hồi";
+    else {
+        d.innerHTML = m.type === 'img' ? `<img src="${m.text}" style="max-width:250px;border-radius:10px">` : m.text;
+        d.oncontextmenu = (e) => showMessageMenu(e, index);
+    }
+    chatBox.appendChild(d);
+  });
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+function sendMessage(){
+  const val = chatInput.value.trim();
+  if(!currentUser || !val) return;
+  chats[currentUser].push({ text: val, me: true, type: 'text', recalled: false });
+  chatInput.value = ""; renderChat();
+}
+
+function sendImage(input) {
+    if (input.files[0] && currentUser) {
+        const reader = new FileReader();
+        reader.onload = e => { chats[currentUser].push({text: e.target.result, me:true, type:'img', recalled: false}); renderChat(); };
+        reader.readAsDataURL(input.files[0]);
+    }
+}
+
+// TIỆN ÍCH KHÁC
+function toggleEmoji() { emojiPicker.style.display = emojiPicker.style.display === "grid" ? "none" : "grid"; }
+function addEmoji(emoji) { chatInput.value += emoji; emojiPicker.style.display = "none"; chatInput.focus(); }
+function minimizeChat() { document.getElementById("mainContainer").style.display = "none"; document.getElementById("chat-bubble").style.display = "block"; document.getElementById("bubbleAvatar").src = `https://i.pravatar.cc/150?u=${currentUser || 'bot'}`; }
+function maximizeChat() { document.getElementById("mainContainer").style.display = "flex"; document.getElementById("chat-bubble").style.display = "none"; }
+function addFriend(){ const n = prompt("Tên bạn bè:"); if(n) { friends.push({name: n, label: "", blocked: false, mute: false}); renderUsers(); } }
+
+window.onclick = () => { menu.style.display = "none"; };
+let localStream;
+function startCall(type){
+    if(!currentUser) return;
+    document.getElementById("callPopup").style.display="block";
+    navigator.mediaDevices.getUserMedia({ audio:true, video:type==='video' }).then(s => {
+        localStream = s; if(type==='video') document.getElementById("localVideo").srcObject = s;
+    });
+}
+function endCall(){ if(localStream)localStream.getTracks().forEach(t=>t.stop()); document.getElementById("callPopup").style.display="none"; }
+
+renderUsers();
+</script>
+</body>
+</html>
